@@ -330,8 +330,7 @@
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider bg-slate-50">
-                                <th class="py-3 px-4 rounded-tl-xl">預約日期</th>
-                                <th class="py-3 px-4">租賃時段</th>
+                                <th class="py-3 px-4 rounded-tl-xl">日期和時段</th>
                                 <th class="py-3 px-4">預約社員</th>
                                 <th class="py-3 px-4">用途 / 備註</th>
                                 <th class="py-3 px-4 text-right">租金 / 狀態</th>
@@ -486,6 +485,48 @@
             return TIME_SLOTS.find(s => s.id === slotId) || { label: slotId, time: '', price: 100 };
         }
 
+        // 清理來自 Google 試算表的日期字串，移除 GMT+0800 等多餘資訊，統一為 YYYY-MM-DD
+        function normalizeDateStr(rawDate) {
+            if (!rawDate) return '';
+            const str = String(rawDate).trim();
+            // 已經是 YYYY-MM-DD 格式直接回傳
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            // 嘗試解析帶有 GMT+0800 的日期字串
+            const parsed = new Date(str);
+            if (!isNaN(parsed.getTime())) {
+                return formatDateStr(parsed);
+            }
+            // 若是 YYYY/MM/DD 格式
+            const match = str.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+            if (match) {
+                return `${match[1]}-${String(match[2]).padStart(2, '0')}-${String(match[3]).padStart(2, '0')}`;
+            }
+            return str;
+        }
+
+        // 格式化為「12/30(三) 中午12:00-13:00」
+        function formatDateTimeDisplay(dateStr, slotId) {
+            const cleanDate = normalizeDateStr(dateStr);
+            const parts = cleanDate.split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) {
+                const slot = getSlotById(slotId);
+                return `${cleanDate} ${slot.time.replace(/\s*-\s*/g, '-')}`;
+            }
+            const [y, m, d] = parts;
+            const dateObj = new Date(y, m - 1, d);
+            const weekStr = WEEKDAYS_ZH[dateObj.getDay()];
+            const slot = getSlotById(slotId);
+
+            // 依時段加上「中午」或「晚上」前綴，並移除連字號前後空白
+            let periodPrefix = '';
+            if (slot.id === 'noon') periodPrefix = '中午';
+            else if (slot.id === 'fri_night' || slot.id === 'night') periodPrefix = '晚上';
+            else periodPrefix = slot.label;
+
+            const compactTime = slot.time.replace(/\s*-\s*/g, '-');
+            return `${m}/${d}(${weekStr}) ${periodPrefix}${compactTime}`;
+        }
+
         // 應用程式狀態
         let state = {
             currentYear: defaultDateObj.getFullYear(),
@@ -566,7 +607,11 @@
                 const res = await fetch(GAS_WEB_APP_URL);
                 const data = await res.json();
                 if (data.status === 'ok' && Array.isArray(data.bookings)) {
-                    state.bookings = data.bookings;
+                    // 清理日期欄位，確保沒有 GMT+0800 等多餘文字
+                    state.bookings = data.bookings.map(b => ({
+                        ...b,
+                        date: normalizeDateStr(b.date)
+                    }));
                 } else {
                     showToast('讀取試算表資料失敗', 'error');
                 }
@@ -841,9 +886,7 @@
             emptyState.classList.add('hidden');
 
             list.forEach(b => {
-                const slot = getSlotById(b.slotId);
-                const [y, m, d] = b.date.split('-').map(Number);
-                const weekStr = WEEKDAYS_ZH[new Date(y, m - 1, d).getDay()];
+                const dateTimeText = formatDateTimeDisplay(b.date, b.slotId);
 
                 let namesDisplay = maskName(b.name);
                 if (b.name2 && b.name2.trim()) {
@@ -856,11 +899,7 @@
                 tr.className = 'hover:bg-slate-50/80 transition';
                 tr.innerHTML = `
                     <td class="py-3.5 px-4 font-bold text-slate-800 whitespace-nowrap">
-                        ${b.date} <span class="text-xs font-normal text-slate-500">(${weekStr})</span>
-                    </td>
-                    <td class="py-3.5 px-4 whitespace-nowrap">
-                        <span class="font-semibold text-courtBlue">${slot.label}</span>
-                        <span class="block text-xs text-slate-500 font-mono">${slot.time}</span>
+                        <span class="text-courtBlue">${dateTimeText}</span>
                     </td>
                     <td class="py-3.5 px-4 font-medium text-slate-700 whitespace-nowrap">
                         ${namesDisplay}
