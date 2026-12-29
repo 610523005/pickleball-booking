@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>匹克球自動發球機線上預約系統</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 載入 Phosphor Icons 圖示庫 -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        limeBall: '#C3E600',
+                        limeBallHover: '#b0d000',
+                        courtNavy: '#0F172A',
+                        courtBlue: '#1E3A8A',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂捲軸美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-courtNavy text-white sticky top-0 z-40 shadow-md">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-limeBall text-courtNavy flex items-center justify-center shadow-inner shrink-0">
+                    <i class="ph-fill ph-tennis-ball text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-wide">匹克球發球機預約</h1>
+                    <p class="text-[11px] text-slate-300 leading-tight">社團專屬設備租賃系統</p>
+                </div>
+            </div>
+
+            <!-- 導覽分頁切換 -->
+            <nav class="flex items-center bg-slate-800/80 p-1 rounded-xl">
+                <button id="tab-btn-book" onclick="switchTab('book')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-limeBall text-courtNavy shadow-sm flex items-center gap-1.5">
+                    <i class="ph-bold ph-calendar-plus"></i>
+                    <span>我要預約</span>
+                </button>
+                <button id="tab-btn-list" onclick="switchTab('list')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white flex items-center gap-1.5">
+                    <i class="ph-bold ph-list-checks"></i>
+                    <span>預約總覽</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 本機展示模式提示條（尚未填入 GAS_WEB_APP_URL 時顯示） -->
+    <div id="demo-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs sm:text-sm text-amber-800">
+        <i class="ph-fill ph-info mr-1"></i>
+        目前為<strong>本機展示模式</strong>（資料暫存於瀏覽器）。將 Google Apps Script 網址填入程式碼中的 <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono text-xs">GAS_WEB_APP_URL</code> 即可正式與試算表同步。
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- 社團設備資訊橫幅 -->
+        <section class="bg-gradient-to-br from-courtNavy via-slate-900 to-courtBlue text-white rounded-3xl p-5 sm:p-7 mb-6 sm:mb-8 shadow-lg relative overflow-hidden">
+            <!-- 背景裝飾圓形 -->
+            <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-limeBall/10 blur-2xl pointer-events-none"></div>
+            <div class="absolute right-8 bottom-4 opacity-10 pointer-events-none hidden md:block">
+                <i class="ph-fill ph-tennis-ball text-8xl text-limeBall"></i>
+            </div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-limeBall/20 text-limeBall text-xs font-bold mb-3 border border-limeBall/30">
+                        <i class="ph-fill ph-lightning"></i>
+                        <span>平日專屬開放・每場 NT$ 100</span>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-black tracking-tight mb-2">匹克球自動發球機 租賃預約</h2>
+                    <p class="text-slate-300 text-sm sm:text-base max-w-2xl leading-relaxed">
+                        想精進發球、接球與抽球穩定度嗎？歡迎社員於平日午休或晚間時段登記借用！可兩人一組共同練習。
+                    </p>
+                </div>
+
+                <!-- 重要資訊卡片 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 shrink-0 lg:min-w-[260px]">
+                    <div class="flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-limeBall text-courtNavy flex items-center justify-center shrink-0">
+                            <i class="ph-bold ph-currency-circle-dollar text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-slate-300">固定租金</p>
+                            <p class="text-sm font-bold text-limeBall">NT$ 100 / 時段</p>
+                            <p class="text-[10px] text-slate-300 mt-0.5 leading-snug">華南008：2522-0030-2171<br>或 Line Pay（冠）</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-sky-400 text-courtNavy flex items-center justify-center shrink-0">
+                            <i class="ph-bold ph-map-pin text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-slate-300">取還地點</p>
+                            <p class="text-sm font-bold">九樓球場門口</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-emerald-400 text-courtNavy flex items-center justify-center shrink-0">
+                            <i class="ph-bold ph-user-circle text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-slate-300">聯絡窗口</p>
+                            <p class="text-sm font-bold">副社長 郭張(Harrison)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 分頁 1：我要預約 -->
+        <div id="view-book" class="fade-in grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- 左側：互動式月曆 (7/12) -->
+            <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="ph-duotone ph-calendar text-courtBlue text-2xl"></i>
+                        <span>選擇預約日期</span>
+                    </h3>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-100 active:scale-95 transition" title="上個月">
+                            <i class="ph-bold ph-caret-left"></i>
+                        </button>
+                        <span id="calendar-month-label" class="font-bold text-slate-800 min-w-[110px] text-center text-sm sm:text-base">2026年 12月</span>
+                        <button onclick="changeMonth(1)" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-100 active:scale-95 transition" title="下個月">
+                            <i class="ph-bold ph-caret-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 星期標題列 -->
+                <div class="grid grid-cols-7 gap-1 sm:gap-2 mb-2 text-center text-xs font-bold">
+                    <div class="text-rose-500 py-1">日</div>
+                    <div class="text-slate-500 py-1">一</div>
+                    <div class="text-slate-500 py-1">二</div>
+                    <div class="text-slate-500 py-1">三</div>
+                    <div class="text-slate-500 py-1">四</div>
+                    <div class="text-slate-500 py-1">五</div>
+                    <div class="text-rose-500 py-1">六</div>
+                </div>
+
+                <!-- 月曆日期網格 -->
+                <div id="calendar-grid" class="grid grid-cols-7 gap-1 sm:gap-2">
+                    <!-- 由 JavaScript 動態產生 -->
+                </div>
+
+                <!-- 月曆圖例 -->
+                <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                        <span>可預約</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                        <span>部分已約</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                        <span>已額滿</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-slate-300"></span>
+                        <span>假日請另外詢問社長</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側：時段選擇與預約表單 (5/12) -->
+            <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">已選擇日期</p>
+                        <h3 id="selected-date-display" class="text-xl font-black text-courtNavy">請選擇日期</h3>
+                    </div>
+                    <span id="selected-date-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">載入中</span>
+                </div>
+
+                <!-- 預約表單 -->
+                <form id="booking-form" class="space-y-4">
+                    <!-- 時段選擇 -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">
+                            1. 選擇租賃時段 <span class="text-rose-500">*</span>
+                        </label>
+                        <div id="slots-container" class="grid grid-cols-1 gap-2.5">
+                            <!-- 由 JavaScript 動態產生 -->
+                        </div>
+                    </div>
+
+                    <!-- 第一位預約社員（必填） -->
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3">
+                        <p class="text-xs font-bold text-courtBlue flex items-center gap-1.5">
+                            <i class="ph-fill ph-user"></i>
+                            第一位預約社員（必填）
+                        </p>
+                        <div>
+                            <label for="input-name" class="block text-xs font-semibold text-slate-700 mb-1">
+                                預約社員姓名 <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="input-name" required placeholder="例如：王小明"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-courtBlue focus:border-courtBlue transition">
+                        </div>
+                        <div>
+                            <label for="input-contact" class="block text-xs font-semibold text-slate-700 mb-1">
+                                公司信箱 <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="email" id="input-contact" required placeholder="例如：ming.wang@inventec.com"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-courtBlue focus:border-courtBlue transition">
+                        </div>
+                    </div>
+
+                    <!-- 第二位預約社員（選填，無紅色星號） -->
+                    <div class="bg-slate-50/60 rounded-2xl p-4 border border-dashed border-slate-300 space-y-3">
+                        <p class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                            <i class="ph-fill ph-users"></i>
+                            第二位預約社員（選填，兩人一組可填寫）
+                        </p>
+                        <div>
+                            <label for="input-name-2" class="block text-xs font-semibold text-slate-600 mb-1">
+                                社員姓名
+                            </label>
+                            <input type="text" id="input-name-2" placeholder="選填"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-courtBlue focus:border-courtBlue transition">
+                        </div>
+                        <div>
+                            <label for="input-contact-2" class="block text-xs font-semibold text-slate-600 mb-1">
+                                公司信箱
+                            </label>
+                            <input type="email" id="input-contact-2" placeholder="選填，例如：name@inventec.com"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-courtBlue focus:border-courtBlue transition">
+                        </div>
+                    </div>
+
+                    <!-- 備註 -->
+                    <div>
+                        <label for="input-note" class="block text-xs font-semibold text-slate-700 mb-1">
+                            用途 / 備註（選填）
+                        </label>
+                        <input type="text" id="input-note" placeholder="租金含練習球100顆"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-courtBlue focus:border-courtBlue transition">
+                    </div>
+
+                    <!-- 租賃須知確認 -->
+                    <label class="flex items-start gap-2.5 cursor-pointer bg-lime-50/70 border border-lime-200 rounded-xl p-3">
+                        <input type="checkbox" id="input-agree" required class="mt-0.5 w-4 h-4 rounded text-courtBlue focus:ring-courtBlue">
+                        <span class="text-xs text-slate-700 leading-relaxed">
+                            我已了解租金為每時段固定 <strong>NT$ 100（含練習球100顆）</strong>，繳費方式為 <strong>華南轉帳 008（帳號：2522-0030-2171）</strong> 或 <strong>Line Pay（冠）</strong>，並會於指定時段至<strong>九樓球場門口</strong>向<strong>副社長 郭張(Harrison)</strong>取還設備。
+                        </span>
+                    </label>
+
+                    <!-- 送出按鈕 -->
+                    <button type="submit" id="submit-btn"
+                        class="w-full py-3.5 px-4 rounded-xl bg-limeBall hover:bg-limeBallHover text-courtNavy font-black text-base shadow-md hover:shadow-lg active:scale-[0.99] transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="ph-bold ph-check-circle text-xl"></i>
+                        <span>確認送出預約 (NT$ 100)</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 分頁 2：預約總覽 -->
+        <div id="view-list" class="hidden fade-in">
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="ph-duotone ph-list-checks text-courtBlue text-2xl"></i>
+                            <span>預約紀錄總覽</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1">
+                            為保護隱私，公開清單僅顯示隱碼姓名。如需取消預約或查詢完整名單，請洽 <strong>副社長 郭張(Harrison)</strong> 或直接透過 Google 試算表管理。
+                        </p>
+                    </div>
+
+                    <!-- 篩選切換與重新整理 -->
+                    <div class="flex items-center gap-2">
+                        <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+                            <button id="filter-upcoming" onclick="setFilterMode('upcoming')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-courtNavy shadow-sm transition">
+                                未來預約
+                            </button>
+                            <button id="filter-all" onclick="setFilterMode('all')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-courtNavy transition">
+                                全部紀錄
+                            </button>
+                        </div>
+                        <button onclick="fetchBookings()" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition" title="重新整理">
+                            <i class="ph-bold ph-arrows-clockwise text-lg"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 表格容器 -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider bg-slate-50">
+                                <th class="py-3 px-4 rounded-tl-xl">預約日期</th>
+                                <th class="py-3 px-4">租賃時段</th>
+                                <th class="py-3 px-4">預約社員</th>
+                                <th class="py-3 px-4">用途 / 備註</th>
+                                <th class="py-3 px-4 rounded-tr-xl text-right">租金 / 狀態</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bookings-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- 由 JavaScript 動態產生 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="empty-list-state" class="hidden py-12 text-center text-slate-400">
+                    <i class="ph-duotone ph-calendar-blank text-5xl mb-2"></i>
+                    <p class="text-sm font-medium">目前尚無預約紀錄</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-slate-200 py-5 px-4 text-center text-xs text-slate-500 mt-auto">
+        <p>© 2026 匹克球社團・自動發球機線上預約系統 ｜ 取還地點：九樓球場門口 ｜ 聯絡窗口：副社長 郭張(Harrison)</p>
+    </footer>
+
+    <!-- 預約成功彈窗 -->
+    <div id="success-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl fade-in">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+                <i class="ph-fill ph-check-circle text-4xl"></i>
+            </div>
+            <h3 class="text-xl font-black text-center text-courtNavy mb-1">預約成功！</h3>
+            <p class="text-sm text-center text-slate-500 mb-5">您的預約已登記完成，以下為預約摘要：</p>
+
+            <div id="success-summary" class="bg-slate-50 rounded-2xl p-4 space-y-2.5 text-sm border border-slate-200/80 mb-5">
+                <!-- 動態填入摘要 -->
+            </div>
+
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 mb-5 leading-relaxed">
+                <i class="ph-fill ph-info mr-1"></i>
+                <strong>繳費方式：</strong>華南轉帳 <strong>008</strong>（帳號：<strong>2522-0030-2171</strong>）或者 <strong>Line Pay（冠）</strong>。<br>
+                請於預約時段至<strong>九樓球場門口</strong>找<strong>副社長 郭張(Harrison)</strong>取機。
+            </div>
+
+            <button onclick="closeSuccessModal()" class="w-full py-3 rounded-xl bg-courtNavy hover:bg-slate-800 text-white font-bold text-sm transition">
+                我知道了
+            </button>
+        </div>
+    </div>
+
+    <!-- 訊息提示 Toast（取代 alert） -->
+    <div id="toast-box" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 transition-all">
+        <i id="toast-icon" class="ph-fill ph-info text-lg"></i>
+        <span id="toast-msg"></span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 系統設定區（可依需求自行修改）
+        // ==========================================
+
+        /**
+         * Google Apps Script 部署後的「網頁應用程式網址」
+         * 若留空 ''，系統會自動啟用「本機展示模式」方便測試預覽
+         */
+        const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzA6GV35GhezZe3BMkORTlqn98fGtYYv5e4eSCbLATAZfsPKNAjcCMaOq9FG180wyiEkg/exec';
+
+        // 平日開放的租賃時段（每時段固定 100 元）
+        const TIME_SLOTS = [
+            { id: 'noon', label: '午休場', time: '12:00 - 13:00', price: 100, icon: 'ph-sun' },
+            { id: 'fri_night', label: '晚間加開場', time: '20:00 - 21:00', price: 100, icon: 'ph-sparkle', onlyFriday: true },
+            { id: 'night', label: '晚間場', time: '21:00 - 22:00', price: 100, icon: 'ph-moon-stars' }
+        ];
+
+        // 依日期取得該日適用的時段（僅週五會包含 20:00 - 21:00 晚間加開場）
+        function getSlotsForDate(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const isFriday = new Date(y, m - 1, d).getDay() === 5;
+            return TIME_SLOTS.filter(s => !s.onlyFriday || isFriday);
+        }
+
+        const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+        const STORAGE_KEY = 'pickleball_bookings_demo_v2';
+
+        // 取得今天日期（自動若遇到週末則預設選中下週一）
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const defaultDateObj = new Date(today);
+        if (defaultDateObj.getDay() === 6) defaultDateObj.setDate(defaultDateObj.getDate() + 2);
+        if (defaultDateObj.getDay() === 0) defaultDateObj.setDate(defaultDateObj.getDate() + 1);
+
+        function formatDateStr(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function isWeekend(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const day = new Date(y, m - 1, d).getDay();
+            return day === 0 || day === 6;
+        }
+
+        function isWednesdayNoon(dateStr, slotId) {
+            if (slotId !== 'noon') return false;
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return new Date(y, m - 1, d).getDay() === 3;
+        }
+
+        function maskName(name) {
+            if (!name) return '';
+            const trimmed = name.trim();
+            if (trimmed.length <= 1) return trimmed;
+            if (trimmed.length === 2) return trimmed[0] + 'O';
+            return trimmed[0] + 'O'.repeat(trimmed.length - 2) + trimmed[trimmed.length - 1];
+        }
+
+        function getSlotById(slotId) {
+            return TIME_SLOTS.find(s => s.id === slotId) || { label: slotId, time: '', price: 100 };
+        }
+
+        // 應用程式狀態
+        let state = {
+            currentYear: defaultDateObj.getFullYear(),
+            currentMonth: defaultDateObj.getMonth(),
+            selectedDate: formatDateStr(defaultDateObj),
+            selectedSlot: null,
+            bookings: [],
+            filterMode: 'upcoming',
+            useFallbackMemory: !GAS_WEB_APP_URL
+        };
+
+        // ==========================================
+        // 2. Toast 提示訊息（取代原生 alert）
+        // ==========================================
+        let toastTimer = null;
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-msg');
+
+            text.textContent = msg;
+            box.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl text-sm font-bold flex items-center gap-2 transition-all ';
+
+            if (type === 'error') {
+                box.className += 'bg-rose-600 text-white';
+                icon.className = 'ph-fill ph-warning-circle text-lg';
+            } else if (type === 'success') {
+                box.className += 'bg-emerald-600 text-white';
+                icon.className = 'ph-fill ph-check-circle text-lg';
+            } else {
+                box.className += 'bg-courtNavy text-white';
+                icon.className = 'ph-fill ph-info text-lg';
+            }
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3200);
+        }
+
+        // ==========================================
+        // 3. 資料讀取與儲存（支援 Google 試算表 & 本機展示）
+        // ==========================================
+        function getDemoBookings() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {
+                console.warn('無法讀取 localStorage', e);
+            }
+            // 預設兩筆範例預約資料
+            const sampleDate = formatDateStr(defaultDateObj);
+            return [
+                {
+                    id: 'demo-1',
+                    date: sampleDate,
+                    slotId: 'noon',
+                    name: '王小明',
+                    contact: 'ming.wang@company.com',
+                    name2: '李小華',
+                    contact2: 'hua.li@company.com',
+                    note: '午休練發球',
+                    paid: '未繳費'
+                }
+            ];
+        }
+
+        async function fetchBookings() {
+            if (!GAS_WEB_APP_URL) {
+                state.useFallbackMemory = true;
+                document.getElementById('demo-banner').classList.remove('hidden');
+                state.bookings = getDemoBookings();
+                renderAll();
+                return;
+            }
+
+            try {
+                const res = await fetch(GAS_WEB_APP_URL);
+                const data = await res.json();
+                if (data.status === 'ok' && Array.isArray(data.bookings)) {
+                    state.bookings = data.bookings;
+                } else {
+                    showToast('讀取試算表資料失敗', 'error');
+                }
+            } catch (err) {
+                console.error('fetchBookings 錯誤:', err);
+                showToast('連線 Google 試算表失敗，改用本機展示資料', 'error');
+                state.useFallbackMemory = true;
+                document.getElementById('demo-banner').classList.remove('hidden');
+                state.bookings = getDemoBookings();
+            }
+            renderAll();
+        }
+
+        // ==========================================
+        // 4. 畫面渲染邏輯
+        // ==========================================
+        function renderAll() {
+            renderCalendar();
+            renderSelectedDatePanel();
+            renderBookingsTable();
+        }
+
+        function switchTab(tab) {
+            const bookView = document.getElementById('view-book');
+            const listView = document.getElementById('view-list');
+            const bookBtn = document.getElementById('tab-btn-book');
+            const listBtn = document.getElementById('tab-btn-list');
+
+            if (tab === 'book') {
+                bookView.classList.remove('hidden');
+                listView.classList.add('hidden');
+                bookBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-limeBall text-courtNavy shadow-sm flex items-center gap-1.5';
+                listBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white flex items-center gap-1.5';
+            } else {
+                bookView.classList.add('hidden');
+                listView.classList.remove('hidden');
+                listBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-limeBall text-courtNavy shadow-sm flex items-center gap-1.5';
+                bookBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white flex items-center gap-1.5';
+                renderBookingsTable();
+            }
+        }
+
+        function changeMonth(delta) {
+            state.currentMonth += delta;
+            if (state.currentMonth < 0) {
+                state.currentMonth = 11;
+                state.currentYear--;
+            } else if (state.currentMonth > 11) {
+                state.currentMonth = 0;
+                state.currentYear++;
+            }
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const label = document.getElementById('calendar-month-label');
+            label.textContent = `${state.currentYear}年 ${state.currentMonth + 1}月`;
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(state.currentYear, state.currentMonth, 1).getDay();
+            const daysInMonth = new Date(state.currentYear, state.currentMonth + 1, 0).getDate();
+            const todayStr = formatDateStr(today);
+
+            // 空白前置格
+            for (let i = 0; i < firstDay; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'h-16 sm:h-20';
+                grid.appendChild(emptyCell);
+            }
+
+            // 每一天的格子
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateObj = new Date(state.currentYear, state.currentMonth, day);
+                const dateStr = formatDateStr(dateObj);
+                const weekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+                const isPast = dateStr < todayStr;
+                const isSelected = dateStr === state.selectedDate;
+                const isToday = dateStr === todayStr;
+
+                const dayBookings = state.bookings.filter(b => b.date === dateStr);
+                const bookedCount = dayBookings.length;
+                const isWed = dateObj.getDay() === 3;
+                const daySlots = getSlotsForDate(dateStr);
+                // 週三中午固定為社長保留，計算可用時段時需扣除
+                const availableTotal = isWed ? daySlots.length - 1 : daySlots.length;
+                const remaining = availableTotal - bookedCount;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+
+                let baseClass = 'h-16 sm:h-20 rounded-2xl p-1 sm:p-1.5 flex flex-col items-center justify-start transition relative border text-left ';
+
+                if (weekend) {
+                    baseClass += 'bg-slate-100/80 border-slate-200/70 text-slate-400 cursor-not-allowed';
+                    btn.disabled = true;
+                } else if (isPast) {
+                    baseClass += 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed';
+                    btn.disabled = true;
+                } else if (isSelected) {
+                    baseClass += 'bg-courtNavy border-courtNavy text-white shadow-md scale-[1.02] z-10';
+                } else {
+                    baseClass += 'bg-white border-slate-200 hover:border-courtBlue hover:bg-sky-50/50 text-slate-800';
+                }
+
+                btn.className = baseClass;
+
+                // 日期數字
+                const numSpan = document.createElement('span');
+                numSpan.className = `text-xs sm:text-sm font-bold leading-none mb-1 ${isToday && !isSelected ? 'text-courtBlue underline underline-offset-2' : ''}`;
+                numSpan.textContent = day;
+                btn.appendChild(numSpan);
+
+                // 狀態標示
+                const statusDiv = document.createElement('div');
+                statusDiv.className = 'mt-auto mb-0.5 text-center w-full';
+
+                if (weekend) {
+                    statusDiv.innerHTML = `<span class="block text-[9px] sm:text-[10px] leading-tight text-slate-400 font-medium">假日請另外<br>詢問社長</span>`;
+                } else if (isPast) {
+                    statusDiv.innerHTML = `<span class="text-[9px] text-slate-300">日期已過</span>`;
+                } else if (remaining <= 0) {
+                    statusDiv.innerHTML = `<span class="inline-block px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold bg-rose-500 text-white">已額滿</span>`;
+                } else if (remaining < daySlots.length) {
+                    statusDiv.innerHTML = `<span class="inline-block px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold ${isSelected ? 'bg-amber-400 text-courtNavy' : 'bg-amber-100 text-amber-800'}">剩 ${remaining} 場</span>`;
+                } else {
+                    statusDiv.innerHTML = `<span class="inline-block w-2 h-2 rounded-full ${isSelected ? 'bg-limeBall' : 'bg-emerald-500'}"></span>`;
+                }
+
+                btn.appendChild(statusDiv);
+
+                if (!weekend && !isPast) {
+                    btn.addEventListener('click', () => {
+                        state.selectedDate = dateStr;
+                        state.selectedSlot = null;
+                        renderCalendar();
+                        renderSelectedDatePanel();
+                    });
+                }
+
+                grid.appendChild(btn);
+            }
+        }
+
+        function renderSelectedDatePanel() {
+            const dateDisplay = document.getElementById('selected-date-display');
+            const badge = document.getElementById('selected-date-badge');
+            const slotsContainer = document.getElementById('slots-container');
+            const submitBtn = document.getElementById('submit-btn');
+
+            if (!state.selectedDate) {
+                dateDisplay.textContent = '請先選擇日期';
+                badge.textContent = '未選擇';
+                slotsContainer.innerHTML = '';
+                submitBtn.disabled = true;
+                return;
+            }
+
+            const [y, m, d] = state.selectedDate.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            const weekStr = WEEKDAYS_ZH[dateObj.getDay()];
+            dateDisplay.textContent = `${m}月${d}日 (週${weekStr})`;
+
+            const dayBookings = state.bookings.filter(b => b.date === state.selectedDate);
+            const isWed = dateObj.getDay() === 3;
+            const daySlots = getSlotsForDate(state.selectedDate);
+            const availableTotal = isWed ? daySlots.length - 1 : daySlots.length;
+            const remaining = availableTotal - dayBookings.length;
+
+            if (remaining <= 0) {
+                badge.textContent = '本日已額滿';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700';
+            } else if (remaining < daySlots.length) {
+                badge.textContent = `尚餘 ${remaining} 個時段`;
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+            } else {
+                badge.textContent = dateObj.getDay() === 5 ? '週五加開 3 時段' : '平日開放預約';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+            }
+
+            slotsContainer.innerHTML = '';
+            daySlots.forEach(slot => {
+                const isReservedByPresident = isWednesdayNoon(state.selectedDate, slot.id);
+                const existing = dayBookings.find(b => b.slotId === slot.id);
+                const isBooked = !!existing || isReservedByPresident;
+                const isSelected = state.selectedSlot === slot.id && !isBooked;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.disabled = isBooked;
+
+                let cls = 'w-full p-3.5 rounded-2xl border-2 text-left transition flex items-center justify-between ';
+                if (isBooked) {
+                    cls += 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed';
+                } else if (isSelected) {
+                    cls += 'bg-sky-50 border-courtBlue text-courtNavy shadow-sm';
+                } else {
+                    cls += 'bg-white border-slate-200 hover:border-slate-300 text-slate-800';
+                }
+                btn.className = cls;
+
+                const bookedNameText = isReservedByPresident
+                    ? '社長保留（不開放）'
+                    : (isBooked ? `已由 ${maskName(existing.name)} 預約` : `NT$ ${slot.price}`);
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center ${isBooked ? 'bg-slate-200 text-slate-400' : (isSelected ? 'bg-courtBlue text-white' : 'bg-slate-100 text-slate-600')}">
+                            <i class="ph-bold ${slot.icon} text-xl"></i>
+                        </div>
+                        <div>
+                            <p class="font-bold text-sm">${slot.label}</p>
+                            <p class="text-xs ${isBooked ? 'text-slate-400' : 'text-slate-500'} font-mono">${slot.time}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${isReservedByPresident ? 'bg-slate-200 text-slate-600' : (isBooked ? 'bg-rose-100 text-rose-600' : (isSelected ? 'bg-limeBall text-courtNavy' : 'bg-slate-100 text-slate-700'))}">
+                            ${bookedNameText}
+                        </span>
+                    </div>
+                `;
+
+                if (!isBooked) {
+                    btn.addEventListener('click', () => {
+                        state.selectedSlot = slot.id;
+                        renderSelectedDatePanel();
+                    });
+                }
+
+                slotsContainer.appendChild(btn);
+            });
+
+            submitBtn.disabled = !state.selectedSlot || remaining <= 0;
+        }
+
+        function setFilterMode(mode) {
+            state.filterMode = mode;
+            const upBtn = document.getElementById('filter-upcoming');
+            const allBtn = document.getElementById('filter-all');
+            if (mode === 'upcoming') {
+                upBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-courtNavy shadow-sm transition';
+                allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-courtNavy transition';
+            } else {
+                allBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-courtNavy shadow-sm transition';
+                upBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-courtNavy transition';
+            }
+            renderBookingsTable();
+        }
+
+        function renderBookingsTable() {
+            const tbody = document.getElementById('bookings-table-body');
+            const emptyState = document.getElementById('empty-list-state');
+            tbody.innerHTML = '';
+
+            const todayStr = formatDateStr(today);
+            let list = [...state.bookings];
+
+            if (state.filterMode === 'upcoming') {
+                list = list.filter(b => b.date >= todayStr);
+            }
+
+            // 依日期與時段排序
+            list.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return a.slotId.localeCompare(b.slotId);
+            });
+
+            if (list.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            list.forEach(b => {
+                const slot = getSlotById(b.slotId);
+                const [y, m, d] = b.date.split('-').map(Number);
+                const weekStr = WEEKDAYS_ZH[new Date(y, m - 1, d).getDay()];
+
+                let namesDisplay = maskName(b.name);
+                if (b.name2 && b.name2.trim()) {
+                    namesDisplay += `、${maskName(b.name2)}`;
+                }
+
+                const isPaid = b.paid === '已繳費';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 font-bold text-slate-800 whitespace-nowrap">
+                        ${b.date} <span class="text-xs font-normal text-slate-500">(${weekStr})</span>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                        <span class="font-semibold text-courtBlue">${slot.label}</span>
+                        <span class="block text-xs text-slate-500 font-mono">${slot.time}</span>
+                    </td>
+                    <td class="py-3.5 px-4 font-medium text-slate-700 whitespace-nowrap">
+                        ${namesDisplay}
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-500 text-xs max-w-[200px] truncate">
+                        ${b.note || '—'}
+                    </td>
+                    <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                        <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                            NT$ 100・${isPaid ? '已繳費' : '現場繳費'}
+                        </span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ==========================================
+        // 5. 送出預約表單處理
+        // ==========================================
+        document.getElementById('booking-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!state.selectedDate || !state.selectedSlot) {
+                showToast('請先選擇預約日期與時段', 'error');
+                return;
+            }
+            if (isWeekend(state.selectedDate)) {
+                showToast('假日請另外詢問社長', 'error');
+                return;
+            }
+            if (isWednesdayNoon(state.selectedDate, state.selectedSlot)) {
+                showToast('週三中午時段固定為社長使用（不開放）', 'error');
+                return;
+            }
+
+            const name = document.getElementById('input-name').value.trim();
+            const contact = document.getElementById('input-contact').value.trim();
+            const name2 = document.getElementById('input-name-2').value.trim();
+            const contact2 = document.getElementById('input-contact-2').value.trim();
+            const note = document.getElementById('input-note').value.trim();
+
+            if (!name || !contact) {
+                showToast('請完整填寫第一位社員姓名與公司信箱', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true;
+            const originalHTML = submitBtn.innerHTML;
+            submitBtn.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-xl"></i><span>處理中...</span>`;
+
+            const newBooking = {
+                id: 'pb-' + Date.now(),
+                date: state.selectedDate,
+                slotId: state.selectedSlot,
+                name,
+                contact,
+                name2,
+                contact2,
+                note,
+                paid: '未繳費'
+            };
+
+            try {
+                if (state.useFallbackMemory) {
+                    // 本機展示模式：防重複檢查
+                    const dup = state.bookings.find(b => b.date === newBooking.date && b.slotId === newBooking.slotId);
+                    if (dup) {
+                        showToast('此時段已被預約，請選擇其他時段', 'error');
+                        return;
+                    }
+                    state.bookings.push(newBooking);
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.bookings));
+                } else {
+                    const res = await fetch(GAS_WEB_APP_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'add', booking: newBooking })
+                    });
+                    const data = await res.json();
+                    if (data.status !== 'ok') {
+                        showToast(data.message || '預約失敗，請稍後再試', 'error');
+                        await fetchBookings();
+                        return;
+                    }
+                    newBooking.id = data.id || newBooking.id;
+                    state.bookings.push(newBooking);
+                }
+
+                // 顯示成功摘要彈窗
+                showSuccessModal(newBooking);
+
+                // 清空表單
+                document.getElementById('booking-form').reset();
+                state.selectedSlot = null;
+                renderAll();
+            } catch (err) {
+                console.error('送出預約失敗:', err);
+                showToast('送出預約時發生錯誤，請稍後再試', 'error');
+            } finally {
+                submitBtn.innerHTML = originalHTML;
+                renderSelectedDatePanel();
+            }
+        });
+
+        function showSuccessModal(booking) {
+            const slot = getSlotById(booking.slotId);
+            const summary = document.getElementById('success-summary');
+            let secondRow = '';
+            if (booking.name2) {
+                secondRow = `
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">第二位社員</span>
+                        <span class="font-bold text-slate-800">${booking.name2}</span>
+                    </div>
+                `;
+            }
+
+            summary.innerHTML = `
+                <div class="flex justify-between">
+                    <span class="text-slate-500">預約日期</span>
+                    <span class="font-bold text-slate-800">${booking.date}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">租賃時段</span>
+                    <span class="font-bold text-courtBlue">${slot.label} (${slot.time})</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">第一位社員</span>
+                    <span class="font-bold text-slate-800">${booking.name}</span>
+                </div>
+                ${secondRow}
+                <div class="flex justify-between">
+                    <span class="text-slate-500">公司信箱</span>
+                    <span class="font-medium text-slate-700 text-xs">${booking.contact}</span>
+                </div>
+                <div class="flex justify-between pt-2 border-t border-slate-200">
+                    <span class="text-slate-500 font-bold">應付租金</span>
+                    <span class="font-black text-emerald-600">NT$ 100</span>
+                </div>
+            `;
+            document.getElementById('success-modal').classList.remove('hidden');
+        }
+
+        function closeSuccessModal() {
+            document.getElementById('success-modal').classList.add('hidden');
+        }
+
+        // 啟動應用程式
+        fetchBookings();
+    </script>
+</body>
+</html>
